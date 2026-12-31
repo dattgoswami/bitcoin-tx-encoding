@@ -77,8 +77,8 @@ copied to `Cargo.lock` if you want its pinned dependencies. The results above ar
     ESBMC=/path/to/esbmc FAULTS=1 ./verify.sh ../bitcoin ../rust-bitcoin
 
 This needs [elan](https://github.com/leanprover/elan), a C++20 compiler, cargo and Python 3.10. `ESBMC`
-(version 9.0.2 was used) and `FAULTS` are optional. Without `FAULTS` it takes under a minute on a
-machine with 16 cores.
+(version 9.0.2 was used) and `FAULTS` are optional. Without `FAULTS` it takes about a minute and a
+half the first time on a machine with 16 cores, and under a minute after that.
 
 The Kani proofs are part of the patches for rust-bitcoin. Apply these there, and run `cargo kani`
 (version 0.69.0 was used) in `consensus_encoding`.

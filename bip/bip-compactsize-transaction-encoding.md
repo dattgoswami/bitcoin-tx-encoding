@@ -23,8 +23,8 @@ encoding to the byte. The rules are spread over several BIPs, and some are only 
 source code.
 
 **CompactSize has no specification.** About 30 BIPs use it, under the names CompactSize, compact
-size, `var_int` and varint. BIPs [36][BIP36], [155][BIP155] and [174][BIP174] link to a community
-wiki for its definition, others describe it in a sentence, and most say nothing.
+size, `var_int` and varint. BIPs [36][BIP36], [138][BIP138], [155][BIP155] and [174][BIP174] link to
+a community wiki for its definition, others describe it in a sentence, and most say nothing.
 [BIP 337][BIP337] gives a definition that differs from the one its own reference implementation uses:
 it encodes 253 in one byte, and starts longer encodings with the bytes 254 and 255 instead of 253,
 254 and 255.
@@ -33,13 +33,14 @@ it encodes 253 in one byte, and starts longer encodings with the bytes 254 and 2
 0.9.0. [BIP 152][BIP152] leaves its use undefined, and [BIP 174][BIP174] forbids it for one field.
 
 **BIP 144 specifies the sender but not the receiver.** It says that "if the witness is empty, the old
-serialization format must be used", and not that a receiver has to reject a transaction that breaks
-this rule. Implementations got this wrong independently of each other:
+serialization format must be used". Until [July 2019][bips 782] it said "should be used". It has never
+said that a receiver has to reject a transaction that breaks this rule. Both Bitcoin Core and
+rust-bitcoin accepted such transactions for a time, in versions released before that change:
 
-- Bitcoin Core rejected such transactions in version 0.13, accepted them from 0.14.0 to 0.18.0, and
-  rejects them again [since 0.18.1][Core 14039].
-- rust-bitcoin accepted them until 2024, when differential fuzzing against Bitcoin Core
-  [found the difference][rust-bitcoin 2681].
+- Bitcoin Core rejected them in version 0.13, accepted them from 0.14.0 to 0.18.0, and rejects them
+  again [since 0.18.1][Core 14039].
+- rust-bitcoin accepted them from version 0.8.0 to 0.14.0, and rejects them
+  [since 0.14.1][rust-bitcoin f0221fb].
 
 BIP 144 also does not say what to do with an unknown flag.
 
@@ -176,14 +177,14 @@ Bitcoin Core and rust-bitcoin.
 1. Decoding an encoded transaction gives back the transaction.
 2. Every transaction has one encoding that decoders accept. Third parties cannot change the encoding of
    a transaction without changing the transaction.
-3. No encoding of a transaction with inputs is a prefix of the encoding of another, whether they are
-   basic or extended.
+3. No encoding of a transaction with inputs is a prefix of the encoding of another transaction with
+   inputs, whether they are basic or extended.
 4. Two transactions with the same basic encoding differ in their witnesses at most. So the txid commits
    to everything else, and the wtxid commits to everything, as far as SHA256 is collision resistant.
 5. The stripped size of a transaction with an input and an output is at least 60 bytes.
-6. A transaction with a stripped size of 64 bytes has one input, one output, and exactly 4 bytes of
-   script in `script_sig` and `script_pubkey` together. [BIP 54][BIP54] proposes to make these
-   transactions invalid.
+6. A transaction with an input and an output whose stripped size is 64 bytes has exactly one of
+   each, and exactly 4 bytes of script in `script_sig` and `script_pubkey` together.
+   [BIP 54][BIP54] proposes to make these transactions invalid.
 
 ## Rationale
 
@@ -200,9 +201,10 @@ bytes it received also computes another wtxid than one that encodes the transact
 transactions later. A decoder that does not know the flag does not know where that data is, so it
 cannot find the end of the transaction. Another document can define more flags.
 
-**Why no limits on counts and lengths?** The existing ones differ. Bitcoin Core allows 24,390 inputs,
-111,111 outputs, and lengths up to 33,554,432. rust-bitcoin allows 4,000,000 of each. No transaction
-within the weight limit reaches any of them, so they make no difference to valid transactions.
+**Why no limits on counts and lengths?** The existing ones differ. Bitcoin Core allows lengths up to
+33,554,432, and its development branch also allows at most 24,390 inputs and 111,111 outputs.
+rust-bitcoin allows 4,000,000 of each. No transaction within the weight limit reaches any of them, so
+they make no difference to valid transactions.
 
 **Why not use the extended encoding for transactions without inputs?** This is what rust-bitcoin does.
 It removes the ambiguity between implementations that agree on it, but Bitcoin Core rejects the
@@ -247,6 +249,7 @@ This document is licensed under the 2-clause BSD license.
 
 [BIP36]: bip-0036.mediawiki
 [BIP54]: bip-0054.md
+[BIP138]: bip-0138.md
 [BIP141]: bip-0141.mediawiki
 [BIP144]: bip-0144.mediawiki
 [BIP152]: bip-0152.mediawiki
@@ -254,6 +257,7 @@ This document is licensed under the 2-clause BSD license.
 [BIP174]: bip-0174.mediawiki
 [BIP337]: bip-0337.mediawiki
 [Core 14039]: https://github.com/bitcoin/bitcoin/pull/14039
-[rust-bitcoin 2681]: https://github.com/rust-bitcoin/rust-bitcoin/issues/2681
+[bips 782]: https://github.com/bitcoin/bips/pull/782
+[rust-bitcoin f0221fb]: https://github.com/rust-bitcoin/rust-bitcoin/commit/f0221fb79bc5c92d7905896cde480a011cd5129a
 [btc-verified]: https://github.com/ProofOfKeags/btc-verified
 [bitcoinfuzz]: https://github.com/bitcoinfuzz/bitcoinfuzz
