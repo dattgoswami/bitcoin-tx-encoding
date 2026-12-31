@@ -1,0 +1,178 @@
+{
+  "valid": [
+    {
+      "value": "0",
+      "hex": "00"
+    },
+    {
+      "value": "1",
+      "hex": "01"
+    },
+    {
+      "value": "252",
+      "hex": "fc"
+    },
+    {
+      "value": "253",
+      "hex": "fdfd00"
+    },
+    {
+      "value": "254",
+      "hex": "fdfe00"
+    },
+    {
+      "value": "255",
+      "hex": "fdff00"
+    },
+    {
+      "value": "256",
+      "hex": "fd0001"
+    },
+    {
+      "value": "65534",
+      "hex": "fdfeff"
+    },
+    {
+      "value": "65535",
+      "hex": "fdffff"
+    },
+    {
+      "value": "65536",
+      "hex": "fe00000100"
+    },
+    {
+      "value": "33554432",
+      "hex": "fe00000002"
+    },
+    {
+      "value": "4294967295",
+      "hex": "feffffffff"
+    },
+    {
+      "value": "4294967296",
+      "hex": "ff0000000001000000"
+    },
+    {
+      "value": "18446744073709551615",
+      "hex": "ffffffffffffffffff"
+    }
+  ],
+  "invalid": [
+    {
+      "comment": "0 in 3 bytes",
+      "hex": "fd0000"
+    },
+    {
+      "comment": "0 in 5 bytes",
+      "hex": "fe00000000"
+    },
+    {
+      "comment": "0 in 9 bytes",
+      "hex": "ff0000000000000000"
+    },
+    {
+      "comment": "1 in 3 bytes",
+      "hex": "fd0100"
+    },
+    {
+      "comment": "1 in 5 bytes",
+      "hex": "fe01000000"
+    },
+    {
+      "comment": "1 in 9 bytes",
+      "hex": "ff0100000000000000"
+    },
+    {
+      "comment": "252 in 3 bytes",
+      "hex": "fdfc00"
+    },
+    {
+      "comment": "252 in 5 bytes",
+      "hex": "fefc000000"
+    },
+    {
+      "comment": "252 in 9 bytes",
+      "hex": "fffc00000000000000"
+    },
+    {
+      "comment": "253 in 5 bytes",
+      "hex": "fefd000000"
+    },
+    {
+      "comment": "253 in 9 bytes",
+      "hex": "fffd00000000000000"
+    },
+    {
+      "comment": "254 in 5 bytes",
+      "hex": "fefe000000"
+    },
+    {
+      "comment": "254 in 9 bytes",
+      "hex": "fffe00000000000000"
+    },
+    {
+      "comment": "255 in 5 bytes",
+      "hex": "feff000000"
+    },
+    {
+      "comment": "255 in 9 bytes",
+      "hex": "ffff00000000000000"
+    },
+    {
+      "comment": "256 in 5 bytes",
+      "hex": "fe00010000"
+    },
+    {
+      "comment": "256 in 9 bytes",
+      "hex": "ff0001000000000000"
+    },
+    {
+      "comment": "65534 in 5 bytes",
+      "hex": "fefeff0000"
+    },
+    {
+      "comment": "65534 in 9 bytes",
+      "hex": "fffeff000000000000"
+    },
+    {
+      "comment": "65535 in 5 bytes",
+      "hex": "feffff0000"
+    },
+    {
+      "comment": "65535 in 9 bytes",
+      "hex": "ffffff000000000000"
+    },
+    {
+      "comment": "65536 in 9 bytes",
+      "hex": "ff0000010000000000"
+    },
+    {
+      "comment": "33554432 in 9 bytes",
+      "hex": "ff0000000200000000"
+    },
+    {
+      "comment": "4294967295 in 9 bytes",
+      "hex": "ffffffffff00000000"
+    },
+    {
+      "comment": "truncated",
+      "hex": ""
+    },
+    {
+      "comment": "truncated",
+      "hex": "fd"
+    },
+    {
+      "comment": "truncated",
+      "hex": "fdfd"
+    },
+    {
+      "comment": "truncated",
+      "hex": "fe000001"
+    },
+    {
+      "comment": "truncated",
+      "hex": "ff00000000010000"
+    }
+  ]
+}

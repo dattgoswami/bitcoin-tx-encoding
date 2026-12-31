@@ -1,0 +1,5 @@
+/build/
+/lean/.lake/
+/harness/rust/target/
+__pycache__/
+/repro/target/

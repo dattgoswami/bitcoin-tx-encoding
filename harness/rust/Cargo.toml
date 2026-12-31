@@ -1,0 +1,12 @@
+[package]
+name = "rust-harness"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Points at the rust-bitcoin checkout next to this repository.
+[dependencies]
+bitcoin-consensus-encoding = { path = "../../../rust-bitcoin/consensus_encoding" }
+bitcoin-primitives = { path = "../../../rust-bitcoin/primitives" }
+
+[workspace]

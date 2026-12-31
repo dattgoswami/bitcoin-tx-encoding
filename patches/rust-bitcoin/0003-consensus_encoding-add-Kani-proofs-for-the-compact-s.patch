@@ -1,0 +1,271 @@
+From 0126e2b07a985d5d71e97fde3d4ce3cecee7b6f6 Mon Sep 17 00:00:00 2001
+From: Datt Goswami <dattgoswami@gmail.com>
+Date: Wed, 30 Dec 2026 14:03:21 -0600
+Subject: [PATCH 3/3] consensus_encoding: add Kani proofs for the compact size
+ codec
+
+An encoding is at most 9 bytes, so Kani can check the codec for every
+value and every input. The proofs compare it with a separately written
+decoder, and cover round trips, rejection of non-minimal encodings, the
+length limit, `read_limit`, and that neither splitting the input nor
+pushing more after the end changes the result.
+
+`compact_size_decoder_stays_ready` and
+`compact_size_decoder_ignores_chunking` fail without the fix earlier in
+this series.
+
+The daily Kani job covers the workspace, so it picks these up. Exclude
+the file from mutation testing like the other Kani proofs.
+
+PLACEHOLDER: MUST BE REWRITTEN BY A HUMAN
+
+Co-authored-by: Claude Code (claude-opus-5-6, reasoning effort 25) <noreply@anthropic.com>
+---
+ .cargo/mutants.toml                           |   3 +-
+ consensus_encoding/src/compact_size.rs        |   3 +
+ .../src/compact_size/verification.rs          | 205 ++++++++++++++++++
+ 3 files changed, 210 insertions(+), 1 deletion(-)
+ create mode 100644 consensus_encoding/src/compact_size/verification.rs
+
+diff --git a/.cargo/mutants.toml b/.cargo/mutants.toml
+index f728f9f39..8bc78d3a9 100644
+--- a/.cargo/mutants.toml
++++ b/.cargo/mutants.toml
+@@ -1,7 +1,8 @@
+ additional_cargo_args = ["--all-features"]
+ examine_globs = ["consensus_encoding/src/**/*.rs", "units/src/**/*.rs", "primitives/src/**/*.rs"]
+ exclude_globs = [
+-    "units/src/amount/verification.rs" # kani tests
++    "consensus_encoding/src/compact_size/verification.rs", # kani tests
++    "units/src/amount/verification.rs", # kani tests
+ ]
+ exclude_re = [
+     "impl Arbitrary",
+diff --git a/consensus_encoding/src/compact_size.rs b/consensus_encoding/src/compact_size.rs
+index e16a197ec..d41423ca7 100644
+--- a/consensus_encoding/src/compact_size.rs
++++ b/consensus_encoding/src/compact_size.rs
+@@ -15,6 +15,9 @@
+ };
+ use crate::DecoderStatus;
+ 
++#[cfg(kani)]
++mod verification;
++
+ /// Default maximum size of a decoded object in bytes.
+ ///
+ /// Matches Bitcoin Core's default [serialization limit]. This is
+diff --git a/consensus_encoding/src/compact_size/verification.rs b/consensus_encoding/src/compact_size/verification.rs
+new file mode 100644
+index 000000000..b402c7d93
+--- /dev/null
++++ b/consensus_encoding/src/compact_size/verification.rs
+@@ -0,0 +1,205 @@
++// SPDX-License-Identifier: CC0-1.0
++
++//! Verification tests for the compact size codec.
++//!
++//! An encoding is at most `SIZE` bytes, so pushing up to `SIZE + 1` arbitrary bytes covers every
++//! encoding, every truncation of one, and the first byte after one.
++
++use super::*;
++
++const MAX_INPUT: usize = SIZE + 1;
++
++/// Returns an arbitrary input together with its arbitrary length.
++fn any_input() -> ([u8; MAX_INPUT], usize) {
++    let bytes = kani::any();
++    let len = kani::any();
++    kani::assume(len <= MAX_INPUT);
++    (bytes, len)
++}
++
++/// Returns the length of the encoding that starts with `first`.
++fn spec_encoded_len(first: u8) -> usize {
++    match first {
++        0xFD => 3,
++        0xFE => 5,
++        0xFF => 9,
++        _ => 1,
++    }
++}
++
++/// Decodes the format as Bitcoin Core's `ReadCompactSize` does without its range check.
++///
++/// Deliberately shares no code with the codec. Returns `None` if `bytes` is truncated or if a
++/// shorter encoding of the same value exists.
++fn spec_decode(bytes: &[u8]) -> Option<u64> {
++    let first = *bytes.first()?;
++    let len = spec_encoded_len(first);
++    if bytes.len() < len {
++        return None;
++    }
++    if len == 1 {
++        return Some(first.into());
++    }
++
++    let mut value = 0u64;
++    let mut i = len - 1;
++    while i > 0 {
++        value = value << 8 | u64::from(bytes[i]);
++        i -= 1;
++    }
++
++    let min = match len {
++        3 => 0xFD,
++        5 => 0x1_0000,
++        _ => 0x1_0000_0000,
++    };
++    if value < min {
++        None
++    } else {
++        Some(value)
++    }
++}
++
++#[kani::unwind(11)]
++#[kani::proof]
++fn compact_size_round_trips() {
++    let value = kani::any::<u64>();
++
++    let encoder = CompactSizeEncoder::new_u64(value);
++    let encoded = encoder.current_chunk();
++    assert_eq!(encoded.len(), encoder.len());
++    assert_eq!(encoded.len(), spec_encoded_len(encoded[0]));
++    assert_eq!(spec_decode(encoded), Some(value));
++
++    let mut remaining = encoded;
++    let mut decoder = CompactSizeU64Decoder::new();
++    assert!(decoder.push_bytes(&mut remaining).unwrap().is_ready());
++    assert!(remaining.is_empty());
++    assert_eq!(decoder.end().unwrap(), value);
++}
++
++#[kani::proof]
++fn compact_size_encoded_size_matches_encoder() {
++    let value = kani::any::<usize>();
++    assert_eq!(CompactSizeEncoder::encoded_size(value), CompactSizeEncoder::new(value).len());
++}
++
++#[kani::unwind(11)]
++#[kani::proof]
++fn compact_size_decoder_matches_spec() {
++    let (bytes, len) = any_input();
++    let input = &bytes[..len];
++
++    let mut remaining = input;
++    let mut decoder = CompactSizeU64Decoder::new();
++    let status = decoder.push_bytes(&mut remaining).unwrap();
++    let consumed = len - remaining.len();
++
++    match input.first() {
++        Some(first) => {
++            let encoded_len = spec_encoded_len(*first);
++            assert_eq!(consumed, len.min(encoded_len));
++            assert_eq!(status.is_ready(), len >= encoded_len);
++        }
++        None => {
++            assert_eq!(consumed, 0);
++            assert!(status.needs_more());
++        }
++    }
++
++    let got = decoder.end().ok();
++    assert_eq!(got, spec_decode(input));
++
++    kani::cover!(matches!(got, Some(value) if value > u32::MAX.into()), "9 byte encoding accepted");
++    kani::cover!(status.is_ready() && got.is_none(), "non-minimal encoding rejected");
++}
++
++/// An accepted encoding is the only one of its value.
++#[kani::unwind(11)]
++#[kani::proof]
++fn compact_size_accepts_only_canonical_encoding() {
++    let (bytes, len) = any_input();
++
++    let mut remaining = &bytes[..len];
++    let mut decoder = CompactSizeU64Decoder::new();
++    let _ = decoder.push_bytes(&mut remaining).unwrap();
++    let consumed = len - remaining.len();
++
++    if let Ok(value) = decoder.end() {
++        assert_eq!(CompactSizeEncoder::new_u64(value).current_chunk(), &bytes[..consumed]);
++    }
++}
++
++/// Pushing two chunks is the same as pushing their concatenation.
++///
++/// By induction on the number of chunks, how the input is split never changes the result.
++#[kani::unwind(11)]
++#[kani::proof]
++fn compact_size_decoder_ignores_chunking() {
++    let (bytes, len) = any_input();
++    let split = kani::any::<usize>();
++    kani::assume(split <= len);
++
++    let mut whole_remaining = &bytes[..len];
++    let mut whole = CompactSizeU64Decoder::new();
++    let whole_status = whole.push_bytes(&mut whole_remaining).unwrap();
++
++    let mut head = &bytes[..split];
++    let mut tail = &bytes[split..len];
++    let mut chunked = CompactSizeU64Decoder::new();
++    let _ = chunked.push_bytes(&mut head).unwrap();
++    let chunked_status = chunked.push_bytes(&mut tail).unwrap();
++
++    assert_eq!(chunked_status, whole_status);
++    assert_eq!(head.len() + tail.len(), whole_remaining.len());
++    assert_eq!(chunked.read_limit(), whole.read_limit());
++    assert_eq!(chunked.end().ok(), whole.end().ok());
++}
++
++/// `Decoder::push_bytes` documents that a ready decoder stays ready.
++#[kani::unwind(11)]
++#[kani::proof]
++fn compact_size_decoder_stays_ready() {
++    let (bytes, len) = any_input();
++    let mut input = &bytes[..len];
++    let mut decoder = CompactSizeU64Decoder::new();
++    if decoder.push_bytes(&mut input).unwrap().is_ready() {
++        let (more, more_len) = any_input();
++        let mut more = &more[..more_len];
++        assert!(decoder.push_bytes(&mut more).unwrap().is_ready());
++        assert_eq!(more.len(), more_len);
++    }
++}
++
++/// Reading `read_limit` bytes always makes progress and never reads past the encoding.
++#[kani::unwind(11)]
++#[kani::proof]
++fn compact_size_read_limit_never_over_reads() {
++    let (bytes, len) = any_input();
++
++    let mut remaining = &bytes[..len];
++    let mut decoder = CompactSizeU64Decoder::new();
++    let status = decoder.push_bytes(&mut remaining).unwrap();
++    let limit = decoder.read_limit();
++
++    assert_eq!(limit == 0, status.is_ready());
++    if status.needs_more() && len > 0 {
++        assert_eq!(limit, spec_encoded_len(bytes[0]) - len);
++    }
++}
++
++#[kani::unwind(11)]
++#[kani::proof]
++fn compact_size_length_decoder_enforces_limit() {
++    let (bytes, len) = any_input();
++    let limit = kani::any::<usize>();
++
++    let mut decoder = CompactSizeDecoder::new_with_limit(limit);
++    let _ = decoder.push_bytes(&mut &bytes[..len]).unwrap();
++    let got = decoder.end().ok();
++
++    let want = spec_decode(&bytes[..len]).filter(|value| *value <= limit as u64);
++    assert_eq!(got.map(|length| length as u64), want);
++
++    kani::cover!(got == Some(limit), "length equal to the limit accepted");
++}
+-- 
+2.54.0 (Apple Git-157)
+

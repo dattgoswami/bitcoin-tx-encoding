@@ -1,0 +1,55 @@
+From 43b54bee94fcdf0103c716b991f530e68c0091ab Mon Sep 17 00:00:00 2001
+From: Datt Goswami <dattgoswami@gmail.com>
+Date: Wed, 30 Dec 2026 14:02:06 -0600
+Subject: [PATCH 2/3] consensus_encoding: test that compact size decoders stay
+ ready
+
+Before the fix, both decoders returned `NeedsMore` for an empty slice
+after a complete encoding.
+
+PLACEHOLDER: MUST BE REWRITTEN BY A HUMAN
+
+Co-authored-by: Claude Code (claude-opus-5-6, reasoning effort 25) <noreply@anthropic.com>
+---
+ consensus_encoding/src/compact_size.rs | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/consensus_encoding/src/compact_size.rs b/consensus_encoding/src/compact_size.rs
+index bce7a5a68..e16a197ec 100644
+--- a/consensus_encoding/src/compact_size.rs
++++ b/consensus_encoding/src/compact_size.rs
+@@ -369,6 +369,31 @@ fn $test_name() {
+         encoded_value_9_byte_upper_bound, 9, u64::MAX, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
+     }
+ 
++    #[test]
++    fn compact_size_decoder_stays_ready() {
++        fn check<D: Decoder>(mut decoder: D, mut encoded: &[u8])
++        where
++            D::Error: core::fmt::Debug,
++        {
++            assert!(decoder.push_bytes(&mut encoded).unwrap().is_ready());
++            assert!(decoder.push_bytes(&mut [].as_slice()).unwrap().is_ready());
++
++            let mut extra = [0xFF].as_slice();
++            assert!(decoder.push_bytes(&mut extra).unwrap().is_ready());
++            assert_eq!(extra, [0xFF]);
++        }
++
++        for encoded in [
++            [0xFC].as_slice(),
++            &[0xFD, 0xFD, 0x00],
++            &[0xFE, 0x00, 0x00, 0x01, 0x00],
++            &[0xFF, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00],
++        ] {
++            check(CompactSizeDecoder::new(), encoded);
++            check(CompactSizeU64Decoder::new(), encoded);
++        }
++    }
++
+     #[test]
+     fn compact_size_new_values_too_large() {
+         use CompactSizeDecoderErrorInner as E;
+-- 
+2.54.0 (Apple Git-157)
+

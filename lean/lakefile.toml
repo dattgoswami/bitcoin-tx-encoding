@@ -1,0 +1,9 @@
+name = "tx-encoding"
+defaultTargets = ["TxEncoding", "oracle"]
+
+[[lean_lib]]
+name = "TxEncoding"
+
+[[lean_exe]]
+name = "oracle"
+root = "Oracle"

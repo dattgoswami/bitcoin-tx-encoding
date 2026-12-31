@@ -1,0 +1,13 @@
+diff --git a/bip-0337.mediawiki b/bip-0337.mediawiki
+index e740b18..a7e1ce5 100644
+--- a/bip-0337.mediawiki
++++ b/bip-0337.mediawiki
+@@ -46,7 +46,7 @@ There are no concerns with backwards compatibility.
+ |-
+ ! Name !! Width !! Description
+ |-
+-| CompactSize || 1-5 Bytes || For 0-253, encode the value directly in one byte. For 254-65535, encode 254 followed by two little-endian bytes. For 65536-(2^32-1), encode 255 followed by four little-endian bytes.
++| CompactSize || 1-5 Bytes || For 0-252, encode the value directly in one byte. For 253-65535, encode 253 followed by two little-endian bytes. For 65536-(2^32-1), encode 254 followed by four little-endian bytes.
+ |-
+ | CompactSize Flag || 2 Bits || 1, 2, or 3 indicate literal values. 0 indicates that a CompactSize encoding of the value will follow.
+ |-
